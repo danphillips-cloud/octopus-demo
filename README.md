@@ -59,7 +59,7 @@ Each environment deploys to its own folder, so you get:
 
 ### 3. Octopus: project variables
 
-In the **Photo Drop** project → **Variables**:
+In the **OctoDemo** project → **Variables**:
 
 | Name | Value | Type |
 |---|---|---|
@@ -96,7 +96,7 @@ Save. Because this project uses version control, Octopus commits the process to 
 2. In GitHub → repo **Settings → Secrets and variables → Actions**:
    - **Secret** `OCTOPUS_API_KEY` = the API key
    - **Variable** `OCTOPUS_URL` = `https://danphillips.octopus.app`
-   - **Variable** `OCTOPUS_PROJECT` = the Octopus project name (defaults to `Photo Drop`)
+   - **Variable** `OCTOPUS_PROJECT` = the Octopus project name (defaults to `OctoDemo`)
    - **Variable** `OCTOPUS_SPACE` = only if not `Default`
 
 > The very first release needs a `photodrop` package in the built-in feed. The first workflow run

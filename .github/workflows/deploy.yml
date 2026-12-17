@@ -13,7 +13,7 @@ env:
   OCTOPUS_URL: ${{ vars.OCTOPUS_URL }}            # e.g. https://danphillips.octopus.app
   OCTOPUS_API_KEY: ${{ secrets.OCTOPUS_API_KEY }}
   OCTOPUS_SPACE: ${{ vars.OCTOPUS_SPACE || 'Default' }}
-  OCTOPUS_PROJECT: ${{ vars.OCTOPUS_PROJECT || 'Photo Drop' }}
+  OCTOPUS_PROJECT: ${{ vars.OCTOPUS_PROJECT || 'OctoDemo' }}
   VERSION: 1.0.${{ github.run_number }}
 
 jobs:
