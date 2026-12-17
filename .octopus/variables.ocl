@@ -3,3 +3,9 @@ variable "AWS.Account" {
 
     value "sluggerfield" {}
 }
+
+variable "Demo" {
+    type = "AmazonWebServicesAccount"
+
+    value "sluggerfield" {}
+}
