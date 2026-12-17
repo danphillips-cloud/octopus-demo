@@ -7,10 +7,10 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- __ENVIRONMENT__ and __VERSION__ are replaced by the Octopus deploy step -->
-  <div class="banner env-__ENVIRONMENT__">
-    <span>Environment: <strong>__ENVIRONMENT__</strong></span>
-    <span>Release: <strong>__VERSION__</strong></span>
+  <!-- Filled in by the script below: environment from the URL folder, release from version.json -->
+  <div id="banner" class="banner">
+    <span>Environment: <strong id="env">local</strong></span>
+    <span>Release: <strong id="version">dev</strong></span>
   </div>
 
   <header>
@@ -21,6 +21,19 @@
   <main id="gallery" class="gallery"></main>
 
   <script>
+    // Octopus uploads each environment to its own folder: /development/, /production/
+    const folder = location.pathname.split('/').filter(Boolean)[0];
+    if (folder && folder !== 'index.html') {
+      const env = folder.charAt(0).toUpperCase() + folder.slice(1);
+      document.getElementById('env').textContent = env;
+      document.getElementById('banner').classList.add('env-' + env);
+    }
+    // version.json is written at build time by scripts/build.sh
+    fetch('version.json')
+      .then(r => r.json())
+      .then(v => { document.getElementById('version').textContent = v.version; })
+      .catch(() => {});
+
     // photos.json is generated at build time by scripts/build.sh
     fetch('photos.json')
       .then(r => r.json())

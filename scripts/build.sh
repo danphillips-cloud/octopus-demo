@@ -21,5 +21,8 @@ cp -R site/. dist/
   printf ']\n'
 ) > dist/photos.json
 
+# Stamp the build version (CI sets VERSION, e.g. 1.0.42) so the page can show it
+printf '{"version":"%s"}\n' "${VERSION:-dev}" > dist/version.json
+
 echo "Built dist/ with $(ls dist/photos | wc -l | tr -d ' ') photo(s):"
 cat dist/photos.json

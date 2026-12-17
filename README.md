@@ -5,7 +5,7 @@ A tiny static photo gallery used to demo CI/CD with **GitHub Actions + Octopus D
 ```
 push to main ──► GitHub Actions (CI)          ──► Octopus Deploy (CD)
                  build → zip → push package       Development ─► [approve] ─► Production
-                 create release → deploy Dev      aws s3 sync to s3://<bucket>/<env>/
+                 create release → deploy Dev      S3 upload to s3://<bucket>/<env>/
 ```
 
 **The demo:** drop a new photo into `site/photos/`, push, and watch it appear on the
@@ -17,8 +17,7 @@ The banner at the top of the page shows which environment and release you're loo
 | Path | What it is |
 |---|---|
 | `site/` | The app: `index.html`, `style.css`, `photos/` |
-| `scripts/build.sh` | CI build: copies `site/` to `dist/` and generates `photos.json` |
-| `scripts/deploy-s3.sh` | The script body for the Octopus step (paste it in) |
+| `scripts/build.sh` | CI build: copies `site/` to `dist/`, generates `photos.json` and `version.json` |
 | `.github/workflows/deploy.yml` | CI: build, package, push to Octopus, create release, deploy to Development |
 | `.octopus/` | Octopus config-as-code (the deployment process gets saved here by Octopus) |
 
@@ -44,7 +43,7 @@ No credentials live in this repo. AWS keys stay in Octopus, and the Octopus API 
      }]
    }
    ```
-4. An IAM user (or role) for Octopus that can `s3:ListBucket` on the bucket and `s3:PutObject`/`s3:DeleteObject` on `YOUR-BUCKET/*`.
+4. An IAM user (or role) for Octopus that can `s3:ListBucket` on the bucket and `s3:GetObject`/`s3:PutObject`/`s3:PutObjectAcl` on `YOUR-BUCKET/*`.
 
 Each environment deploys to its own folder, so you get:
 - `http://YOUR-BUCKET.s3-website-REGION.amazonaws.com/development/`
@@ -76,16 +75,29 @@ In **Process Editor → Add Step**:
 - Instructions: `Check the Development site, then approve.`
 - **Environments → Run only for:** `Production`
 
-**Step 2: Run an AWS CLI Script**
-- Name: `Sync site to S3`
-- **Execution location:** Run once on a worker (the default dynamic worker is fine)
-- **AWS account:** use the variable `AWS.Account`. **Region:** `#{S3.Region}`
-- **Script source:** Inline, **Bash**: paste the contents of [`scripts/deploy-s3.sh`](scripts/deploy-s3.sh)
-- **Referenced packages → Add:** feed `Octopus Server (built-in)`, package ID `photodrop`,
-  name `photodrop`, and tick **Extract package during deployment**.
+**Step 2: Upload a package to an AWS S3 bucket** ([docs](https://octopus.com/docs/deployments/aws/s3))
+- Name: `Upload site to S3`
+- **AWS account:** the variable `AWS.Account`. **Region:** `#{S3.Region}`
+- **Package:** feed `Octopus Server (built-in)`, package ID `photodrop`
+- **Bucket name:** `#{S3.BucketName}`
+- **Package options:** *Individual files from the package*
+  - **Add a file selection** → *Multiple files*
+  - **Files include:** `**/*`
+  - **Bucket key prefix:** `#{Octopus.Environment.Name | ToLower}/`
+  - **Canned ACL:** `bucket-owner-full-control` (public reads come from the bucket policy, not object ACLs)
 
-> If the step log says `aws: command not found`, set the step's **Container Image** to
-> `octopusdeploy/worker-tools:ubuntu.22.04` (it has the AWS CLI).
+Make sure step 1 (approval) sits above step 2.
+
+The page works out its own banner: the environment comes from the folder it's served from
+(`/development/`, `/production/`) and the release number from `version.json`, which CI writes at build time.
+So the S3 step needs no variable substitution.
+
+> If the browser downloads `index.html` instead of showing it, the files went up without a
+> content type: add metadata `Content-Type` = `text/html` on a separate *Single file* selection
+> for `index.html` (key `#{Octopus.Environment.Name | ToLower}/index.html`).
+>
+> This step only uploads, it never deletes, so a photo removed from the repo stays in the bucket.
+> That's fine for a demo.
 
 Save. Because this project uses version control, Octopus commits the process to `.octopus/` on `main`.
 
@@ -110,7 +122,7 @@ Save. Because this project uses version control, Octopus commits the process to 
 2. Add a photo: copy any `.jpg` into `site/photos/` (or drag one in via the GitHub web UI), commit to `main`.
 3. **GitHub → Actions**: watch *Build and deploy* build, package, and hand off to Octopus.
 4. **Octopus → Project → Releases**: a new release (e.g. `1.0.4`) deploys to Development. Refresh the Development site: the new photo is there and the banner shows the new release.
-5. Click **Deploy to Production** in Octopus. It pauses at *Approve production*. Assign it to yourself, approve, and it syncs.
+5. Click **Deploy to Production** in Octopus. It pauses at *Approve production*. Assign it to yourself, approve, and it uploads.
 6. Refresh Production: same photo, green banner, same release number. Same package, promoted, not rebuilt.
 
 Bonus: deploy an older release to Production to show a one-click rollback.
