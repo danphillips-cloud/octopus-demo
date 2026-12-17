@@ -7,6 +7,38 @@ step "approve-production" {
         properties = {
             Octopus.Action.Manual.BlockConcurrentDeployments = "False"
             Octopus.Action.Manual.Instructions = "Check the Development site, then approve."
+            Octopus.Action.RunOnServer = "false"
+        }
+    }
+}
+
+step "upload-a-package-to-an-aws-s3-bucket" {
+    name = "Upload a package to an AWS S3 bucket"
+
+    action {
+        action_type = "Octopus.AwsUploadS3"
+        properties = {
+            Octopus.Action.Aws.AssumeRole = "False"
+            Octopus.Action.Aws.Region = "ca-central-1"
+            Octopus.Action.Aws.S3.BucketName = "octopus-photo-app "
+            Octopus.Action.Aws.S3.FileSelections = "[{\"type\":\"MultipleFiles\",\"tags\":[],\"metadata\":[],\"cannedAcl\":\"bucket-owner-full-control\",\"path\":\"\",\"storageClass\":\"STANDARD\",\"bucketKey\":\"\",\"bucketKeyPrefix\":\"#{Octopus.Environment.Name | ToLower}/\",\"bucketKeyBehaviour\":\"Custom\",\"performVariableSubstitution\":\"False\",\"performStructuredVariableSubstitution\":\"False\",\"pattern\":\"**/*\"}]"
+            Octopus.Action.Aws.S3.S3OutputVariablesStrategy = "NoFiles"
+            Octopus.Action.Aws.S3.TargetMode = "FileSelections"
+            Octopus.Action.AwsAccount.UseInstanceRole = "False"
+            Octopus.Action.AwsAccount.Variable = "AWS.Account"
+            Octopus.Action.Package.DownloadOnTentacle = "False"
+            Octopus.Action.Package.FeedId = "octopus-server-built-in"
+            Octopus.Action.Package.PackageId = "photodrop"
+        }
+        worker_pool = "hosted-windows"
+
+        packages {
+            acquisition_location = "Server"
+            feed = "octopus-server-built-in"
+            package_id = "photodrop"
+            properties = {
+                SelectionMode = "immediate"
+            }
         }
     }
 }
