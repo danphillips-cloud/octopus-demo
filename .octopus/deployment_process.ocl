@@ -20,7 +20,7 @@ step "upload-a-package-to-an-aws-s3-bucket" {
         properties = {
             Octopus.Action.Aws.AssumeRole = "False"
             Octopus.Action.Aws.Region = "ca-central-1"
-            Octopus.Action.Aws.S3.BucketName = "octopus-photo-app "
+            Octopus.Action.Aws.S3.BucketName = "octopus-photo-app"
             Octopus.Action.Aws.S3.FileSelections = "[{\"type\":\"MultipleFiles\",\"tags\":[],\"metadata\":[],\"cannedAcl\":\"bucket-owner-full-control\",\"path\":\"\",\"storageClass\":\"STANDARD\",\"bucketKey\":\"\",\"bucketKeyPrefix\":\"#{Octopus.Environment.Name | ToLower}/\",\"bucketKeyBehaviour\":\"Custom\",\"performVariableSubstitution\":\"False\",\"performStructuredVariableSubstitution\":\"False\",\"pattern\":\"**/*\"}]"
             Octopus.Action.Aws.S3.S3OutputVariablesStrategy = "NoFiles"
             Octopus.Action.Aws.S3.TargetMode = "FileSelections"
