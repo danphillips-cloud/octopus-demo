@@ -1,0 +1,63 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+env:
+  OCTOPUS_URL: ${{ vars.OCTOPUS_URL }}            # e.g. https://danphillips.octopus.app
+  OCTOPUS_API_KEY: ${{ secrets.OCTOPUS_API_KEY }}
+  OCTOPUS_SPACE: ${{ vars.OCTOPUS_SPACE || 'Default' }}
+  OCTOPUS_PROJECT: ${{ vars.OCTOPUS_PROJECT || 'Photo Drop' }}
+  VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # CI: build the site (copies files and generates photos.json)
+      - name: Build
+        run: ./scripts/build.sh
+
+      # Package it as photodrop.<version>.zip
+      - name: Package
+        uses: OctopusDeploy/create-zip-package-action@v4
+        with:
+          package_id: photodrop
+          version: ${{ env.VERSION }}
+          base_path: dist
+          files: "**/*"
+          output_folder: packages
+
+      # Hand off to Octopus: push the package to the built-in feed...
+      - name: Push package to Octopus
+        uses: OctopusDeploy/push-package-action@v4
+        with:
+          packages: packages/photodrop.${{ env.VERSION }}.zip
+
+      # ...create a release (the process lives in .octopus/ on main)...
+      - name: Create release
+        id: release
+        uses: OctopusDeploy/create-release-action@v4
+        with:
+          project: ${{ env.OCTOPUS_PROJECT }}
+          release_number: ${{ env.VERSION }}
+          git_ref: ${{ github.ref }}
+          git_commit: ${{ github.sha }}
+          packages: photodrop:${{ env.VERSION }}
+
+      # ...and deploy it to the first environment. Promotion to
+      # Production happens in Octopus, behind the approval step.
+      - name: Deploy to Development
+        uses: OctopusDeploy/deploy-release-action@v4
+        with:
+          project: ${{ env.OCTOPUS_PROJECT }}
+          release_number: ${{ steps.release.outputs.release_number }}
+          environments: Development

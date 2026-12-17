@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo Drop</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- __ENVIRONMENT__ and __VERSION__ are replaced by the Octopus deploy step -->
+  <div class="banner env-__ENVIRONMENT__">
+    <span>Environment: <strong>__ENVIRONMENT__</strong></span>
+    <span>Release: <strong>__VERSION__</strong></span>
+  </div>
+
+  <header>
+    <h1>📸 Photo Drop</h1>
+    <p>Drop a photo into <code>site/photos/</code>, push, and watch it ship.</p>
+  </header>
+
+  <main id="gallery" class="gallery"></main>
+
+  <script>
+    // photos.json is generated at build time by scripts/build.sh
+    fetch('photos.json')
+      .then(r => r.json())
+      .then(photos => {
+        const gallery = document.getElementById('gallery');
+        if (!photos.length) {
+          gallery.textContent = 'No photos yet.';
+          return;
+        }
+        for (const p of photos) {
+          const fig = document.createElement('figure');
+          const img = document.createElement('img');
+          img.src = 'photos/' + encodeURIComponent(p);
+          img.alt = p;
+          img.loading = 'lazy';
+          const cap = document.createElement('figcaption');
+          cap.textContent = p.replace(/\.[^.]+$/, '');
+          fig.append(img, cap);
+          gallery.append(fig);
+        }
+      })
+      .catch(() => {
+        document.getElementById('gallery').textContent = 'Could not load photos.json';
+      });
+  </script>
+</body>
+</html>
