@@ -3,14 +3,48 @@
 I wanted a quick, no-frills way to show CI/CD with **GitHub Actions + Octopus Deploy + S3**.
 So this is a tiny static photo gallery: change a line of code, push, and watch it roll through the environments.
 
-```
-push to main ──► GitHub Actions (CI)            ──► Octopus Deploy (CD)
-                 build → zip → push package         Development ─► Staging ─► [approve] ─► Production
-                 create release → deploy Dev        upload to s3://octopus-photo-app/<env>/
+## Architecture
+
+```mermaid
+flowchart LR
+    dev["Me: git push to main"] --> gha
+
+    subgraph GitHub["GitHub Actions (CI)"]
+        gha["Build site<br/>zip photodrop.1.0.N"]
+    end
+
+    subgraph Octopus["Octopus Deploy (CD), project OctoDemo"]
+        feed[("Built-in feed<br/>photodrop packages")]
+        rel["Release<br/>pins package version<br/>+ process from .octopus/"]
+        d["Development"]
+        s["Staging"]
+        gate{{"Approve production<br/>(manual intervention)"}}
+        p["Production"]
+        feed --> rel --> d --> s --> gate --> p
+    end
+
+    gha -- "push package,<br/>create release,<br/>deploy to Dev" --> feed
+
+    subgraph AWS["AWS S3: octopus-photo-app (ca-central-1)"]
+        s3d["/development/"]
+        s3s["/staging/"]
+        s3p["/production/"]
+    end
+
+    d --> s3d
+    s --> s3s
+    p --> s3p
 ```
 
-GitHub builds it once. Octopus takes that same package and promotes it through the environments.
-Nothing gets rebuilt along the way.
+**Where the credentials live:**
+
+| Credential | Stored in | Used by |
+|---|---|---|
+| Octopus API key | GitHub Actions secret `OCTOPUS_API_KEY` | The workflow, to push packages and create and deploy releases |
+| AWS access key | Octopus AWS account, through the `AWS.Account` variable | The S3 upload step |
+| Nothing | This repo | It's public, so no secrets go here |
+
+GitHub never touches AWS, and Octopus never needs GitHub credentials to deploy. Each side holds only the key it needs.
 
 ## The live sites
 
@@ -22,6 +56,23 @@ Each environment is a folder in one S3 bucket (`octopus-photo-app`, `ca-central-
 
 The banner at the top shows the environment (blue, amber, green) and the build number,
 so you can see at a glance which version is where.
+
+## Build once, deploy many
+
+The core idea: **GitHub builds the package once, and Octopus promotes that exact package** from Development to Staging to Production.
+Nothing gets rebuilt per environment, so what I tested in Staging is byte-for-byte what ships to Production.
+The build number in the banner proves it: it's the same on every site once a release has been promoted.
+
+<!-- Screenshot placeholder: one release (e.g. 1.0.4) deployed to all three environments on the OctoDemo dashboard -->
+<!-- ![One release across Development, Staging and Production](docs/release-across-environments.png) -->
+
+Why each Octopus piece is there:
+
+- **Lifecycle (Development → Staging → Production):** enforces the promotion order. A release can't reach Production without passing through the earlier environments first.
+- **Environment-scoped step:** the "Approve production" manual intervention runs only in Production, so Dev and Staging deploy hands-off while Production gets a human gate.
+- **Releases:** a release snapshots the package version and the deployment process together, which is why rolling back is just redeploying an older release.
+- **Project variables:** `AWS.Account` keeps credentials out of the process and out of the repo. The bucket key prefix `#{Octopus.Environment.Name | ToLower}/` lets one step serve every environment.
+- **Config-as-code (`.octopus/`):** the deployment process is versioned in Git next to the app. Changes to the process get commits and history like any code change, and each release records which commit it used.
 
 ## What's in here
 
@@ -122,6 +173,18 @@ Tip: if a refresh still shows the old look, the browser cached `config.js`. Do a
 - **S3 isn't the source of truth, the repo is.** I tried uploading a photo straight to the bucket and it never showed up, because the page only knows about the photos that were in the build.
 - **Pipelines ship code, not content.** Pushing photos through CI/CD felt clunky, so the demo became a code change (title or colour) instead. The gallery is seeded with sample photos (generated, no licensing to worry about).
 - **The S3 step only uploads.** A photo deleted from the repo stays in the bucket until I remove it there.
+
+## What I'd do in production
+
+This is a demo, so I took shortcuts on purpose. For a real system I'd change:
+
+- **OIDC instead of static keys.** GitHub Actions can sign in to Octopus with OIDC (`OctopusDeploy/login`), and Octopus can assume an AWS IAM role with OIDC. Then there are no long-lived API keys or AWS access keys to leak or rotate.
+- **A service account, not my personal API key.** CI should use its own identity with only the permissions it needs.
+- **CloudFront in front of S3.** That gives HTTPS, a custom domain and caching, and lets the bucket stay private (origin access control) instead of public.
+- **Notifications.** A Slack step on deploy success or failure, and on the approval waiting, so nobody has to watch the dashboard.
+- **Runbooks.** Octopus runbooks for operational tasks such as invalidating the CloudFront cache or emptying an environment's folder.
+- **Retention policies.** Clean up old releases and packages in the built-in feed automatically.
+- **Deleting stale files.** The S3 step only uploads. I'd add an `aws s3 sync --delete` or a cleanup step so removed files disappear too.
 
 ## Build locally
 
