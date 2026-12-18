@@ -1,131 +1,153 @@
 # octopus-demo: Photo Drop
 
-I wanted a quick, no-frills way to show CI/CD with **GitHub Actions + Octopus Deploy + S3**.
-So this is a tiny static photo gallery: change a line of code, push, and watch it roll through the environments.
+This is just a quick demo. I wanted a no-frills way to show CI/CD with **GitHub Actions + Octopus Deploy + S3**,
+so I built a tiny static photo gallery. I change a line of code, push, and watch it roll through the environments.
 
+```mermaid
+flowchart LR
+    subgraph CI["① CI · GitHub Actions"]
+        direction TB
+        push(["💻 git push"]) --> build["📦 Build + zip<br/>photodrop.1.0.N"]
+    end
+
+    subgraph CD["② CD · Octopus Deploy"]
+        direction LR
+        dev["Development"] -- promote --> stg["Staging"] -- promote --> gate{{"✋ Approve"}} --> prod["Production"]
+    end
+
+    subgraph AWS["③ AWS S3 · octopus-photo-app"]
+        direction TB
+        s3d[("/development/")]
+        s3s[("/staging/")]
+        s3p[("/production/")]
+    end
+
+    build -- "same package, built once" --> dev
+    dev --> s3d
+    stg --> s3s
+    prod --> s3p
+
+    classDef devC fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a
+    classDef stgC fill:#fef3c7,stroke:#f59e0b,color:#78350f
+    classDef prodC fill:#dcfce7,stroke:#22c55e,color:#14532d
+    classDef gateC fill:#fee2e2,stroke:#ef4444,color:#7f1d1d
+    classDef ciC fill:#f3f4f6,stroke:#6b7280,color:#111827
+    class dev,s3d devC
+    class stg,s3s stgC
+    class prod,s3p prodC
+    class gate gateC
+    class push,build ciC
+    style CI fill:#fafafa,stroke:#d1d5db
+    style CD fill:#f5f3ff,stroke:#8b5cf6
+    style AWS fill:#fff7ed,stroke:#fb923c
 ```
-push to main ──► GitHub Actions (CI)            ──► Octopus Deploy (CD)
-                 build → zip → push package         Development ─► Staging ─► [approve] ─► Production
-                 create release → deploy Dev        upload to s3://octopus-photo-app/<env>/
-```
+
+## What it deploys to
+
+One S3 bucket with static website hosting, one folder per environment: `/development/`, `/staging/` and `/production/`.
+Each site has a coloured banner with the environment (blue, amber, green) and the build number,
+so I can tell at a glance which version is where.
+
+<!-- Screenshot placeholder: the three environments side by side -->
+<!-- ![Development, Staging and Production](docs/environments.png) -->
+
+## How it works
 
 GitHub builds it once. Octopus takes that same package and promotes it through the environments.
-Nothing gets rebuilt along the way.
+Nothing gets rebuilt along the way, so what I checked in Staging is exactly what lands in Production.
 
-## The live sites
+- **GitHub Actions** builds the site, zips it as `photodrop.1.0.<run>`, pushes it to Octopus, creates a release and deploys it to Development.
+- **Octopus** handles everything after that: promoting, approving, and rolling back if I need to.
+- **No secrets in the repo.** It's public. The Octopus API key is a GitHub secret and the AWS key lives in Octopus.
 
-Each environment is a folder in one S3 bucket (`octopus-photo-app`, `ca-central-1`):
+## The Octopus setup
 
-- Development (test): http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/development/
-- Staging: http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/staging/
-- Production: http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/production/
+Here's how Octopus is set up.
 
-The banner at the top shows the environment (blue, amber, green) and the build number,
-so you can see at a glance which version is where.
+- **Project `OctoDemo`, version controlled.** The deployment process lives in [`.octopus/`](.octopus/) in this repo.
+  When I save a change in the Octopus UI, Octopus commits it here. So the pipeline has history and diffs, same as the code.
+- **Lifecycle: Development → Staging → Production.** Octopus won't let a release skip ahead. It has to go through Staging first.
+- **Two steps:**
+  1. **Approve production.** A Manual Intervention step scoped to Production only. Dev and Staging deploy hands-off, Production waits for me.
+  2. **Upload a package to an AWS S3 bucket.** It drops the files into the bucket with the prefix `#{Octopus.Environment.Name | ToLower}/`.
+     One step serves every environment, no copies.
+- **Project variables.** `AWS.Account` points at the AWS account in Octopus, so no keys sit in the process or the repo.
+- **Built-in package feed.** CI pushes each `photodrop` package straight to Octopus's own feed. No separate artifact repo needed.
+- **Releases.** Octopus picks the release number and each release pins the package version plus the process at that commit.
+  That's why rollback is just redeploying the previous release.
 
-## What's in here
+## What a change looks like
 
-| Path | What it is |
-|---|---|
-| `site/config.js` | The demo knobs: title, tagline, theme colour |
-| `site/` | The rest of the app: `index.html`, `style.css`, and sample photos in `photos/` |
-| `scripts/build.sh` | The "build": copies `site/` to `dist/`, writes `photos.json` and `version.json` |
-| `.github/workflows/deploy.yml` | CI: build, zip, push to Octopus, create a release, deploy to Development |
-| `.octopus/` | Octopus config-as-code. The deployment process lives here and Octopus commits to it when I save in the UI |
+1. I change `title` or `themeColor` in [`site/config.js`](site/config.js) and push to `main`.
+2. GitHub Actions builds the package, and Octopus deploys it to Development on its own.
+3. I promote the same release to Staging, then to Production, where it sits until I approve it.
+4. All three sites now show the new look and the same build number.
+5. If I don't like it, I redeploy the previous release to Production. The old look is back in seconds, no code change.
 
-No credentials live in this repo (it's public). AWS keys stay in Octopus, and the Octopus API key stays in GitHub secrets.
+## App modernization
 
-## How I set it up
+Modernizing is rarely a big bang. For a while you're running the old app on VMs and the new pieces in containers, side by side. That's where having one deploy tool helps:
 
-### AWS
+- **Old and new, same process.** Octopus deploys to [IIS, Windows services, Java app servers like Tomcat, Linux boxes over SSH](https://octopus.com/docs/deployments), and also to Kubernetes, ECS and Azure App Service. Same lifecycle, same approvals, same dashboard.
+- **Move one target at a time.** Switching a component from a VM to a container means changing its step, not rebuilding the pipeline. The rest of the release doesn't care.
+- **Side-by-side cutovers.** One release can deploy the legacy app and its replacement together, so you can shift traffic over gradually and roll back both if something breaks.
+- **Config comes out of the scripts.** Connection strings and settings that used to be hard-coded in deploy scripts become [scoped variables](https://octopus.com/docs/projects/variables), which makes the new platform easier to stand up and the old one easier to retire.
+- **The audit trail doesn't break mid-migration.** Who deployed what, where, and who approved it stays in one place, whether it landed on a 2012 Windows server or a Kubernetes cluster.
 
-1. Created the bucket `octopus-photo-app` in `ca-central-1`.
-2. Turned on **Static website hosting** with `index.html` as the index document.
-3. Turned off **Block public access** for the bucket and added a public-read bucket policy:
-   ```json
-   {
-     "Version": "2012-10-17",
-     "Statement": [{
-       "Effect": "Allow",
-       "Principal": "*",
-       "Action": "s3:GetObject",
-       "Resource": "arn:aws:s3:::octopus-photo-app/*"
-     }]
-   }
-   ```
-4. Created an IAM user for Octopus with an access key, allowed to list the bucket and put objects in it.
+## Where this pattern goes next
 
-### Octopus
+A static site on S3 is a simple case. The same setup is useful in messier situations like these:
 
-- **Project:** `OctoDemo`, version controlled against this repo (Octopus writes to `.octopus/` on `main`).
-- **Account:** an AWS account with the IAM access key and secret.
-- **Variable:** `AWS.Account` (type AWS Account) pointing at that account.
-- **Lifecycle:** Development → Staging → Production.
-- **Process, two steps:**
-  1. **Manual Intervention Required**, named "Approve production", that runs only in Production.
-  2. **Upload a package to an AWS S3 bucket** ([docs](https://octopus.com/docs/deployments/aws/s3)):
-     - AWS account: `AWS.Account`, region `ca-central-1`
-     - Package: `photodrop` from the built-in feed
-     - Bucket: `octopus-photo-app`
-     - Individual files from the package → Multiple files, pattern `**/*`
-     - Bucket key prefix: `#{Octopus.Environment.Name | ToLower}/`
-     - Canned ACL: `bucket-owner-full-control` (public reads come from the bucket policy)
-- **Seed package:** the step's package picker stays empty until the feed has a package, so I uploaded
-  `photodrop.1.0.0.zip` once by hand (Deploy → Packages → Upload). After that, CI keeps the feed fed.
+**The Jenkins pipeline that keeps growing.**
+It started as build and deploy. Now there's a stage per environment, env vars hard-coded for each one and copy-pasted into a dozen jobs,
+and every new setting means editing all of them. Let Jenkins just build and hand off the package. Octopus owns the deploy,
+and settings become [variables scoped](https://octopus.com/docs/projects/variables) to an environment.
+That's also the first step in modernizing the app: once the deploy isn't buried in Jenkins, moving it from a VM to a container is a step change in Octopus, not a pipeline rewrite.
 
-### GitHub
+**Backend and frontend on different tools.**
+Say the backend team is on GitLab with Jenkins and the frontend team is on GitHub Actions. Each CI just builds its own package and hands it off,
+either to Octopus's built-in feed or through an [external feed](https://octopus.com/docs/packaging-applications/package-repositories) like Docker, Maven or GitHub.
+One Octopus release pins the versions of both, so they go out together and roll back together, no matter where the code lives.
+Same goes if the backend is still a Windows service while the new frontend runs in containers: one release, two very different targets.
 
-In **Settings → Secrets and variables → Actions**:
+**QA needs automated tests before anything moves on.**
+Add a QA environment to the lifecycle and a step after the deploy that runs the test suite against it (a script step running Playwright, Postman, whatever the team uses).
+If the tests fail, the deployment fails, and the lifecycle won't let that release be promoted until a deployment to QA succeeds.
+The test report can be saved as an [artifact](https://octopus.com/docs/projects/deployment-process/artifacts) on the deployment, so it's clear why a release got stuck.
 
-- Secret `OCTOPUS_API_KEY`: an Octopus API key
-- Variable `OCTOPUS_URL`: `https://danphillips.octopus.app`
-- Variable `OCTOPUS_PROJECT`: `OctoDemo`
+**Shadow CI/CD.**
+A team gets tired of waiting, so they stand up their own runner or a "temporary" EC2 instance with a cloud key pasted into it. Nobody else knows it's there.
+That's more attack surface, credentials nobody rotates, a bill nobody's watching, and a gap when the auditors ask who deployed what.
+Octopus doesn't stop someone with console access, but it makes the official path the easy one:
+- Cloud credentials live in Octopus [accounts](https://octopus.com/docs/infrastructure/accounts), not in every team's pipeline, so teams don't need their own keys to ship.
+- [Teams and roles](https://octopus.com/docs/security/users-and-teams/default-permissions) control who can deploy where, and Production still needs an approval.
+- People sign in with the company's [SSO](https://octopus.com/docs/security/authentication) (Entra ID, Okta, Google Workspace or any OIDC provider), and with most of those, IdP groups map straight to Octopus teams. When someone leaves, their deploy access goes with everything else.
+- Access can be short-lived too. With [OpenID Connect](https://octopus.com/docs/octopus-rest-api/openid-connect), GitHub Actions signs in to Octopus without a stored API key, and an [AWS account](https://octopus.com/docs/infrastructure/accounts/aws) can assume an IAM role per deployment instead of holding static keys. Nothing long-lived to leak or rotate.
+- Every deployment, approval and config change lands in the [audit log](https://octopus.com/docs/security/users-and-teams/auditing). That covers a lot of what an audit asks for.
+- Spinning infrastructure up and tearing it down can go through [runbooks](https://octopus.com/docs/runbooks) with the same permissions and audit trail, so test environments don't get forgotten and quietly run up costs.
 
-The workflow runs on pushes to `main` that touch `site/`, `scripts/` or the workflow itself.
-It packages `photodrop.1.0.<run number>` and lets Octopus pick the release number.
+**AI agents deploying things.**
+Agents are starting to write code, open PRs and kick off deploys. (This repo was put together with an AI assistant, for what it's worth.)
+That's the shadow CI/CD problem again, only faster: an agent with a cloud key can spin up whatever it decides it needs.
+Octopus gives agents the same governed path as everyone else:
+- Agents connect through the [Octopus MCP server](https://octopus.com/docs/octopus-ai/mcp) or an [agent API key](https://octopus.com/docs/api/authentication/create-an-api-key#creating-an-agent-api-key), so they get Octopus permissions, not cloud credentials.
+- A Manual Intervention step can [block AI agents](https://octopus.com/docs/projects/built-in-step-templates/manual-intervention-and-approvals#block-ai-agents) from approving it, so a person still signs off on Production.
+- The [audit log](https://octopus.com/docs/security/users-and-teams/auditing) can filter to AI events, so it's clear what an agent did versus a person.
 
-## Running the demo (about two minutes)
+Octopus is upfront that these agent controls aren't a security boundary on their own. Permissions are. So the agent's key should be scoped tightly, same as any service account.
 
-The demo is a code change, because that's what a pipeline is for.
-All the knobs are at the top of [`site/config.js`](site/config.js):
+**"We need a new environment."**
+Normally that's cloning a pipeline and hunting down every spot the environment name is baked in.
+Or it's a dev spinning up a large RDS instance "for testing" and leaving it running for three months.
+In Octopus a permanent environment is just another step in the lifecycle plus its variables. The process and approvals come with it.
+For short-lived ones there are [ephemeral environments](https://octopus.com/docs/projects/ephemeral-environments): a provisioning runbook builds the infrastructure from a template someone already sized and approved,
+and a deprovisioning runbook tears it down. If nobody deploys to it for 7 days (configurable), Octopus tears it down automatically. No more forgotten RDS instances, expensive ECS clusters or idle Kubernetes nodes.
 
-```js
-window.PHOTO_DROP = {
-  title: "Photo Drop",
-  tagline: "A tiny app for showing CI/CD with GitHub Actions and Octopus Deploy.",
-  themeColor: "#ff7a59",   // try "#8b5cf6" (purple) or "#22c55e" (green)
-};
-```
+**A pile of Kubernetes clusters.**
+Dev, Staging, Prod, maybe one per region or per customer. The [Kubernetes agent](https://octopus.com/docs/kubernetes/targets/kubernetes-agent)
+runs in each cluster, YAML, Helm and Kustomize are built-in steps, and [tenants](https://octopus.com/docs/tenants) let one process hit all of them.
+Teams already on GitOps can use [Argo CD in Octopus](https://octopus.com/docs/argo-cd/instances) for promotion and approvals.
 
-1. **Before:** open the Development, Staging and Production URLs side by side. They all show the same build.
-2. **Change something:** in VS Code, change `title` or `themeColor` in `site/config.js`, then commit and push to `main`.
-3. **CI:** in **Actions → Build and deploy**, GitHub builds, packages `photodrop.1.0.<run>` and hands it to Octopus.
-4. **Development:** Octopus creates the release and deploys it to Development automatically. Refresh: new colour, new build number.
-5. **Staging:** in Octopus, promote the release to Staging (**Deploy to Staging**). Refresh Staging and it matches Development.
-6. **Production:** promote it to Production (**Deploy to Production**). It stops at "Approve production" until I approve it, then deploys.
-   Same package, same build number: promoted, not rebuilt.
-7. **Rollback:** in Octopus, open the previous release and click **Deploy to Production** (or **Redeploy** it).
-   Refresh Production and the old title and colour are back, in seconds, with no code change.
-
-Tip: if a refresh still shows the old look, the browser cached `config.js`. Do a hard refresh (Cmd+Shift+R).
-
-## Lessons learned
-
-- **Check the AWS secret key.** My first deploy failed because the key in the Octopus account didn't match the IAM user's.
-  If the S3 step gets access denied, re-paste both halves of the key.
-- **Unset variables fail quietly.** I started with the bucket name in a variable and hadn't actually set it,
-  so the step had no bucket to upload to. Now the bucket name is set directly on the step.
-- **Release numbers can clash.** CI first forced the release number to match the package version, and that collided with
-  a release I'd created by hand while testing. Now Octopus picks the next release number, and the package version is what shows on the page.
-- **An empty feed means no package picker.** Upload one package by hand first.
-- **S3 website hosting is HTTP only.** No SSL without putting CloudFront (or similar) in front. That's fine for a demo.
-- **S3 isn't the source of truth, the repo is.** I tried uploading a photo straight to the bucket and it never showed up, because the page only knows about the photos that were in the build.
-- **Pipelines ship code, not content.** Pushing photos through CI/CD felt clunky, so the demo became a code change (title or colour) instead. The gallery is seeded with sample photos (generated, no licensing to worry about).
-- **The S3 step only uploads.** A photo deleted from the repo stays in the bucket until I remove it there.
-
-## Build locally
-
-```bash
-./scripts/build.sh            # output in dist/
-cd dist && python3 -m http.server 8000
-```
+**Every team rolled its own.**
+Five teams, five ways to deploy, and no single view of what's in Production. Octopus gives one dashboard and one audit trail across Kubernetes,
+cloud, VMs and older Windows apps, and [templates](https://octopus.com/docs/platform-hub/templates/project-templates) let a platform team set the standard process once.
