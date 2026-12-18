@@ -1,7 +1,7 @@
 # octopus-demo: Photo Drop
 
 I wanted a quick, no-frills way to show CI/CD with **GitHub Actions + Octopus Deploy + S3**.
-So this is a tiny static photo gallery: drop a photo in, push, and watch it ship.
+So this is a tiny static photo gallery: change a line of code, push, and watch it roll through the environments.
 
 ```
 push to main ──► GitHub Actions (CI)            ──► Octopus Deploy (CD)
@@ -23,23 +23,12 @@ Each environment is a folder in one S3 bucket (`octopus-photo-app`, `ca-central-
 The banner at the top shows the environment (blue, amber, green) and the build number,
 so you can see at a glance which version is where.
 
-## Adding a photo
-
-1. Put a `.jpg`, `.png`, `.gif` or `.webp` in `site/photos/` and commit it to `main`.
-   The quickest way is GitHub's web UI: **Add file → Upload files** in
-   [`site/photos`](https://github.com/danphillips-cloud/octopus-demo/tree/main/site/photos).
-   Locally it's `git add site/photos/my-photo.jpg && git commit -m "Add photo" && git push`.
-2. GitHub Actions builds a new package and Octopus deploys it to Development (test) automatically.
-3. In Octopus, promote that release to Staging, then Production. Production waits for my approval.
-
-Don't upload photos straight to the S3 bucket. I tried that, and they don't show up. The gallery only lists
-what's in `photos.json`, which the build generates from `site/photos/`. Going through the repo is the whole point of the demo anyway.
-
 ## What's in here
 
 | Path | What it is |
 |---|---|
-| `site/` | The app: `index.html`, `style.css`, `photos/` |
+| `site/config.js` | The demo knobs: title, tagline, theme colour |
+| `site/` | The rest of the app: `index.html`, `style.css`, and sample photos in `photos/` |
 | `scripts/build.sh` | The "build": copies `site/` to `dist/`, writes `photos.json` and `version.json` |
 | `.github/workflows/deploy.yml` | CI: build, zip, push to Octopus, create a release, deploy to Development |
 | `.octopus/` | Octopus config-as-code. The deployment process lives here and Octopus commits to it when I save in the UI |
@@ -95,16 +84,28 @@ In **Settings → Secrets and variables → Actions**:
 The workflow runs on pushes to `main` that touch `site/`, `scripts/` or the workflow itself.
 It packages `photodrop.1.0.<run number>` and lets Octopus pick the release number.
 
-## Running the demo
+## Running the demo (about two minutes)
 
-1. Open the Development and Production URLs side by side.
-2. Drop a `.jpg` into `site/photos/` (the GitHub web UI is fine) and commit to `main`.
-3. Watch **Actions → Build and deploy** build, package and hand off to Octopus.
-4. In Octopus, the new release deploys to Development. Refresh the page: the new photo shows up and the build number has changed.
-5. Promote it to Staging, then to Production. Production stops at "Approve production" until I approve it.
-6. Refresh Production: same photo, same build number. It's the same package, promoted rather than rebuilt.
+The demo is a code change, because that's what a pipeline is for.
+All the knobs are at the top of [`site/config.js`](site/config.js):
 
-Bonus: redeploy an older release to Production to show a one-click rollback.
+```js
+window.PHOTO_DROP = {
+  title: "Photo Drop",
+  tagline: "A tiny app for showing CI/CD with GitHub Actions and Octopus Deploy.",
+  themeColor: "#ff7a59",   // try "#8b5cf6" (purple) or "#22c55e" (green)
+};
+```
+
+1. **Before:** open the Development, Staging and Production URLs side by side. They all show the same build.
+2. **Change something:** in VS Code, change `title` or `themeColor` in `site/config.js`, then commit and push to `main`.
+3. **CI:** in **Actions → Build and deploy**, GitHub builds, packages `photodrop.1.0.<run>` and hands it to Octopus.
+4. **Development:** Octopus creates the release and deploys it to Development automatically. Refresh: new colour, new build number.
+5. **Staging:** in Octopus, promote the release to Staging (**Deploy to Staging**). Refresh Staging and it matches Development.
+6. **Production:** promote it to Production (**Deploy to Production**). It stops at "Approve production" until I approve it, then deploys.
+   Same package, same build number: promoted, not rebuilt.
+7. **Rollback:** in Octopus, open the previous release and click **Deploy to Production** (or **Redeploy** it).
+   Refresh Production and the old title and colour are back, in seconds, with no code change.
 
 ## Lessons learned
 
@@ -116,7 +117,8 @@ Bonus: redeploy an older release to Production to show a one-click rollback.
   a release I'd created by hand while testing. Now Octopus picks the next release number, and the package version is what shows on the page.
 - **An empty feed means no package picker.** Upload one package by hand first.
 - **S3 website hosting is HTTP only.** No SSL without putting CloudFront (or similar) in front. That's fine for a demo.
-- **S3 isn't the source of truth, the repo is.** A photo uploaded straight to the bucket never shows up, because the page only knows about the photos that were in the build.
+- **S3 isn't the source of truth, the repo is.** I tried uploading a photo straight to the bucket and it never showed up, because the page only knows about the photos that were in the build.
+- **Pipelines ship code, not content.** Pushing photos through CI/CD felt clunky, so the demo became a code change (title or colour) instead. The gallery is seeded with sample photos (generated, no licensing to worry about).
 - **The S3 step only uploads.** A photo deleted from the repo stays in the bucket until I remove it there.
 
 ## Build locally

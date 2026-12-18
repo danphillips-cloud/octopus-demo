@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Drop</title>
   <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
 </head>
 <body>
   <!-- Filled in by the script below: environment from the URL folder, build version from version.json -->
@@ -14,27 +15,22 @@
   </div>
 
   <header>
-    <h1>📸 Photo Drop</h1>
-    <p>Drop a photo into <code>site/photos/</code>, push, and watch it ship.</p>
+    <h1 id="title">📸 Photo Drop</h1>
+    <p id="tagline"></p>
   </header>
-
-  <details class="howto">
-    <summary>How do I add a photo?</summary>
-    <ol>
-      <li>Add a <code>.jpg</code>, <code>.png</code>, <code>.gif</code> or <code>.webp</code> to
-        <code>site/photos/</code> in the
-        <a href="https://github.com/danphillips-cloud/octopus-demo/upload/main/site/photos">GitHub repo</a>
-        and commit to <code>main</code>.</li>
-      <li>GitHub Actions builds a new package and Octopus deploys it to Development.</li>
-      <li>Promote that release in Octopus to Staging, then Production (Production needs an approval).</li>
-    </ol>
-    <p class="note">Uploading straight to the S3 bucket won't work: the gallery only lists the photos
-      that were in the repo when the package was built.</p>
-  </details>
 
   <main id="gallery" class="gallery"></main>
 
   <script>
+    // Apply the demo knobs from config.js
+    const cfg = window.PHOTO_DROP || {};
+    if (cfg.title) {
+      document.title = cfg.title;
+      document.getElementById('title').textContent = '📸 ' + cfg.title;
+    }
+    document.getElementById('tagline').textContent = cfg.tagline || '';
+    if (cfg.themeColor) document.documentElement.style.setProperty('--theme', cfg.themeColor);
+
     // Octopus uploads each environment to its own folder: /development/, /production/
     const folder = location.pathname.split('/').filter(Boolean)[0];
     if (folder && folder !== 'index.html') {

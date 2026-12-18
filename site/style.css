@@ -1,5 +1,7 @@
 * { box-sizing: border-box; }
 
+:root { --theme: #ff7a59; } /* overridden by themeColor in config.js */
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -20,21 +22,9 @@ body {
 .env-Production  { background: #1f9d55; }
 
 header { padding: 2rem 1.5rem 1rem; }
-header h1 { margin: 0 0 0.3rem; }
+header h1 { margin: 0 0 0.3rem; color: var(--theme); }
 header p { margin: 0; color: #9aa4b2; }
 code { background: #222a35; padding: 0.1rem 0.35rem; border-radius: 4px; }
-
-.howto {
-  margin: 0.5rem 1.5rem 0;
-  padding: 0.8rem 1rem;
-  background: #1a2029;
-  border-radius: 10px;
-  color: #c3cad5;
-}
-.howto summary { cursor: pointer; font-weight: 600; color: #e6e9ef; }
-.howto ol { margin: 0.7rem 0 0.4rem; padding-left: 1.3rem; line-height: 1.6; }
-.howto a { color: #7fb0ff; }
-.howto .note { margin: 0; font-size: 0.9rem; color: #9aa4b2; }
 
 .gallery {
   display: grid;
@@ -45,6 +35,7 @@ code { background: #222a35; padding: 0.1rem 0.35rem; border-radius: 4px; }
 
 figure {
   margin: 0;
+  border-top: 4px solid var(--theme);
   background: #1a2029;
   border-radius: 10px;
   overflow: hidden;
