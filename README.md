@@ -10,7 +10,7 @@ push to main ──► GitHub Actions (CI)          ──► Octopus Deploy (CD
 
 **The demo:** drop a new photo into `site/photos/`, push, and watch it appear on the
 Development site within a minute or two. Then approve it in Octopus and watch it reach Production.
-The banner at the top of the page shows which environment and release you're looking at.
+The banner at the top of the page shows which environment and build you're looking at.
 
 ## What's in the repo
 
@@ -121,9 +121,9 @@ Save. Because this project uses version control, Octopus commits the process to 
 1. Open the Development and Production URLs side by side.
 2. Add a photo: copy any `.jpg` into `site/photos/` (or drag one in via the GitHub web UI), commit to `main`.
 3. **GitHub → Actions**: watch *Build and deploy* build, package, and hand off to Octopus.
-4. **Octopus → Project → Releases**: a new release (e.g. `1.0.4`) deploys to Development. Refresh the Development site: the new photo is there and the banner shows the new release.
+4. **Octopus → Project → Releases**: a new release (e.g. `1.0.4`) deploys to Development. Refresh the Development site: the new photo is there and the banner shows the new build number (the package version).
 5. Click **Deploy to Production** in Octopus. It pauses at *Approve production*. Assign it to yourself, approve, and it uploads.
-6. Refresh Production: same photo, green banner, same release number. Same package, promoted, not rebuilt.
+6. Refresh Production: same photo, green banner, same build number. Same package, promoted, not rebuilt.
 
 Bonus: deploy an older release to Production to show a one-click rollback.
 
