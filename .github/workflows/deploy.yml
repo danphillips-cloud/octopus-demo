@@ -42,13 +42,13 @@ jobs:
         with:
           packages: packages/photodrop.${{ env.VERSION }}.zip
 
-      # ...create a release (the process lives in .octopus/ on main)...
+      # ...create a release (the process lives in .octopus/ on main).
+      # Octopus picks the next release number; the package version is pinned below.
       - name: Create release
         id: release
         uses: OctopusDeploy/create-release-action@v4
         with:
           project: ${{ env.OCTOPUS_PROJECT }}
-          release_number: ${{ env.VERSION }}
           git_ref: ${{ github.ref }}
           git_commit: ${{ github.sha }}
           packages: photodrop:${{ env.VERSION }}
