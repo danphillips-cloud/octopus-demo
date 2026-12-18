@@ -16,6 +16,7 @@ body {
 }
 /* Banner colour changes per Octopus environment */
 .env-Development { background: #2f6fde; }
+.env-Staging     { background: #c27c0e; }
 .env-Production  { background: #1f9d55; }
 
 header { padding: 2rem 1.5rem 1rem; }

@@ -54,7 +54,7 @@ Each environment deploys to its own folder, so you get:
 1. **Deploy → Manage → Accounts → Add Account → AWS Account**. Paste the IAM access key and secret. Name it `AWS Demo`.
 2. **Infrastructure → Environments**: make sure you have `Development` and `Production`
    (the names matter: the workflow deploys to `Development`, and the CSS colours the banner by name).
-   The project's default lifecycle should go Development then Production.
+   The default lifecycle (Development, Staging, Production) works as is: CI deploys to Development and you promote from there.
 
 ### 3. Octopus: project variables
 
