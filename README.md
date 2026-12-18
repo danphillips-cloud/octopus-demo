@@ -16,7 +16,7 @@ Nothing gets rebuilt along the way.
 
 Each environment is a folder in one S3 bucket (`octopus-photo-app`, `ca-central-1`):
 
-- Development: http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/development/
+- Development (test): http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/development/
 - Staging: http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/staging/
 - Production: http://octopus-photo-app.s3-website.ca-central-1.amazonaws.com/production/
 
