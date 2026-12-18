@@ -23,6 +23,18 @@ Each environment is a folder in one S3 bucket (`octopus-photo-app`, `ca-central-
 The banner at the top shows the environment (blue, amber, green) and the build number,
 so you can see at a glance which version is where.
 
+## Adding a photo
+
+1. Put a `.jpg`, `.png`, `.gif` or `.webp` in `site/photos/` and commit it to `main`.
+   The quickest way is GitHub's web UI: **Add file → Upload files** in
+   [`site/photos`](https://github.com/danphillips-cloud/octopus-demo/tree/main/site/photos).
+   Locally it's `git add site/photos/my-photo.jpg && git commit -m "Add photo" && git push`.
+2. GitHub Actions builds a new package and Octopus deploys it to Development (test) automatically.
+3. In Octopus, promote that release to Staging, then Production. Production waits for my approval.
+
+Don't upload photos straight to the S3 bucket. I tried that, and they don't show up. The gallery only lists
+what's in `photos.json`, which the build generates from `site/photos/`. Going through the repo is the whole point of the demo anyway.
+
 ## What's in here
 
 | Path | What it is |
@@ -104,6 +116,7 @@ Bonus: redeploy an older release to Production to show a one-click rollback.
   a release I'd created by hand while testing. Now Octopus picks the next release number, and the package version is what shows on the page.
 - **An empty feed means no package picker.** Upload one package by hand first.
 - **S3 website hosting is HTTP only.** No SSL without putting CloudFront (or similar) in front. That's fine for a demo.
+- **S3 isn't the source of truth, the repo is.** A photo uploaded straight to the bucket never shows up, because the page only knows about the photos that were in the build.
 - **The S3 step only uploads.** A photo deleted from the repo stays in the bucket until I remove it there.
 
 ## Build locally

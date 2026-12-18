@@ -18,6 +18,20 @@
     <p>Drop a photo into <code>site/photos/</code>, push, and watch it ship.</p>
   </header>
 
+  <details class="howto">
+    <summary>How do I add a photo?</summary>
+    <ol>
+      <li>Add a <code>.jpg</code>, <code>.png</code>, <code>.gif</code> or <code>.webp</code> to
+        <code>site/photos/</code> in the
+        <a href="https://github.com/danphillips-cloud/octopus-demo/upload/main/site/photos">GitHub repo</a>
+        and commit to <code>main</code>.</li>
+      <li>GitHub Actions builds a new package and Octopus deploys it to Development.</li>
+      <li>Promote that release in Octopus to Staging, then Production (Production needs an approval).</li>
+    </ol>
+    <p class="note">Uploading straight to the S3 bucket won't work: the gallery only lists the photos
+      that were in the repo when the package was built.</p>
+  </details>
+
   <main id="gallery" class="gallery"></main>
 
   <script>
