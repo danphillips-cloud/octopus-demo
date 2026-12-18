@@ -1,2 +1,21 @@
+# Build output (scripts/build.sh and the CI package step)
 dist/
 packages/
+*.zip
+*.nupkg
+
+# Secrets: credentials live in Octopus and GitHub, never in this public repo
+.env
+.env.*
+*.pem
+*.key
+.aws/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Note: .octopus/ must stay tracked. Octopus stores the deployment process there.
