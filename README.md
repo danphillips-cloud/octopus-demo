@@ -107,6 +107,8 @@ window.PHOTO_DROP = {
 7. **Rollback:** in Octopus, open the previous release and click **Deploy to Production** (or **Redeploy** it).
    Refresh Production and the old title and colour are back, in seconds, with no code change.
 
+Tip: if a refresh still shows the old look, the browser cached `config.js`. Do a hard refresh (Cmd+Shift+R).
+
 ## Lessons learned
 
 - **Check the AWS secret key.** My first deploy failed because the key in the Octopus account didn't match the IAM user's.
